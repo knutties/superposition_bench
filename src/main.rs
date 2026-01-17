@@ -40,6 +40,10 @@ struct Args {
     /// Polling interval in seconds
     #[arg(long, default_value = "60")]
     poll_interval: u64,
+
+    /// Skip data creation and only run the provider (useful for profiling with existing data)
+    #[arg(long, default_value = "false")]
+    skip_data_creation: bool,
 }
 
 #[tokio::main]
@@ -50,8 +54,6 @@ async fn main() -> Result<()> {
     log::info!("Starting superposition_bench");
     log::info!("Host: {}", args.host);
     log::info!("Org: {}, Workspace: {}", args.org, args.workspace);
-    log::info!("Creating {} dimensions, {} keys, {} overrides",
-               args.dimensions, args.keys, args.overrides);
 
     // Initialize SuperpositionProvider (starts internal polling)
     provider::init_provider(
@@ -62,24 +64,31 @@ async fn main() -> Result<()> {
         args.poll_interval,
     ).await?;
 
-    // Create generator for data creation
-    let mut gen = generator::Generator::new(
-        args.host,
-        args.token,
-        args.org,
-        args.workspace,
-    )?;
+    if args.skip_data_creation {
+        log::info!("Skipping data creation (--skip-data-creation). Running for profiling... (Ctrl+C to exit)");
+    } else {
+        log::info!("Creating {} dimensions, {} keys, {} overrides",
+                   args.dimensions, args.keys, args.overrides);
 
-    // Create keys first
-    let keys = gen.create_keys(args.keys).await?;
+        // Create generator for data creation
+        let mut gen = generator::Generator::new(
+            args.host,
+            args.token,
+            args.org,
+            args.workspace,
+        )?;
 
-    // Create dimensions
-    let dimensions = gen.create_dimensions(args.dimensions).await?;
+        // Create keys first
+        let keys = gen.create_keys(args.keys).await?;
 
-    // Create overrides using the dimensions and keys
-    gen.create_overrides(args.overrides, &dimensions, &keys).await?;
+        // Create dimensions
+        let dimensions = gen.create_dimensions(args.dimensions).await?;
 
-    log::info!("Data creation complete. Running for profiling... (Ctrl+C to exit)");
+        // Create overrides using the dimensions and keys
+        gen.create_overrides(args.overrides, &dimensions, &keys).await?;
+
+        log::info!("Data creation complete. Running for profiling... (Ctrl+C to exit)");
+    }
     tokio::signal::ctrl_c().await?;
     log::info!("Shutting down");
 
