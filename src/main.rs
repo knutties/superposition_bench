@@ -62,6 +62,23 @@ async fn main() -> Result<()> {
         args.poll_interval,
     ).await?;
 
+    // Create generator for data creation
+    let mut gen = generator::Generator::new(
+        args.host,
+        args.token,
+        args.org,
+        args.workspace,
+    )?;
+
+    // Create keys first
+    let keys = gen.create_keys(args.keys).await?;
+
+    // Create dimensions
+    let dimensions = gen.create_dimensions(args.dimensions).await?;
+
+    // Create overrides using the dimensions and keys
+    gen.create_overrides(args.overrides, &dimensions, &keys).await?;
+
     log::info!("Data creation complete. Running for profiling... (Ctrl+C to exit)");
     tokio::signal::ctrl_c().await?;
     log::info!("Shutting down");
