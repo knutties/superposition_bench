@@ -1,0 +1,53 @@
+use anyhow::Result;
+use clap::Parser;
+
+#[derive(Parser, Debug)]
+#[command(name = "superposition_bench")]
+#[command(about = "Memory profiling tool for SuperpositionProvider")]
+struct Args {
+    /// Superposition server URL
+    #[arg(long, default_value = "http://localhost:8080/")]
+    host: String,
+
+    /// Organization ID
+    #[arg(long, default_value = "localorg")]
+    org: String,
+
+    /// Workspace ID
+    #[arg(long, default_value = "perf")]
+    workspace: String,
+
+    /// API bearer token
+    #[arg(long, default_value = "12345")]
+    token: String,
+
+    /// Number of dimensions to create
+    #[arg(long, default_value = "5")]
+    dimensions: usize,
+
+    /// Number of config keys to create
+    #[arg(long, default_value = "5")]
+    keys: usize,
+
+    /// Number of context overrides to create
+    #[arg(long, default_value = "5")]
+    overrides: usize,
+
+    /// Polling interval in seconds
+    #[arg(long, default_value = "60")]
+    poll_interval: u64,
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    env_logger::init();
+    let args = Args::parse();
+
+    log::info!("Starting superposition_bench");
+    log::info!("Host: {}", args.host);
+    log::info!("Org: {}, Workspace: {}", args.org, args.workspace);
+    log::info!("Creating {} dimensions, {} keys, {} overrides",
+               args.dimensions, args.keys, args.overrides);
+
+    Ok(())
+}
