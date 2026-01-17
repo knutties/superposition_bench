@@ -1,0 +1,17 @@
+[package]
+name = "superposition_bench"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1", features = ["full", "signal"] }
+clap = { version = "4", features = ["derive"] }
+superposition_provider = "0.97"
+superposition_sdk = "0.97"
+open-feature = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+anyhow = "1"
+env_logger = "0.11"
+log = "0.4"
