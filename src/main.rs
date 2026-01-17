@@ -1,3 +1,4 @@
+mod provider;
 mod types;
 
 use anyhow::Result;
@@ -50,6 +51,19 @@ async fn main() -> Result<()> {
     log::info!("Org: {}, Workspace: {}", args.org, args.workspace);
     log::info!("Creating {} dimensions, {} keys, {} overrides",
                args.dimensions, args.keys, args.overrides);
+
+    // Initialize SuperpositionProvider (starts internal polling)
+    provider::init_provider(
+        args.host.clone(),
+        args.token.clone(),
+        args.org.clone(),
+        args.workspace.clone(),
+        args.poll_interval,
+    ).await?;
+
+    log::info!("Data creation complete. Running for profiling... (Ctrl+C to exit)");
+    tokio::signal::ctrl_c().await?;
+    log::info!("Shutting down");
 
     Ok(())
 }
