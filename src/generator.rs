@@ -15,6 +15,7 @@ pub struct Generator {
     org_id: String,
     workspace_id: String,
     rng: StdRng,
+    run_id: String,
 }
 
 impl Generator {
@@ -34,13 +35,18 @@ impl Generator {
         let client = Client::from_conf(config);
 
         // Initialize RNG from entropy
-        let rng = StdRng::from_entropy();
+        let mut rng = StdRng::from_entropy();
+
+        // Generate unique run ID to avoid conflicts with previous runs
+        let run_id = format!("{:08x}", rng.gen::<u32>());
+        log::info!("Generator run_id: {}", run_id);
 
         Ok(Self {
             client,
             org_id,
             workspace_id,
             rng,
+            run_id,
         })
     }
 
@@ -51,7 +57,7 @@ impl Generator {
         for i in 0..count {
             // Round-robin type selection
             let key_type = key_types[i % key_types.len()];
-            let key_name = format!("key_{}", i);
+            let key_name = format!("key_{}_{}", self.run_id, i);
 
             let schema = key_type.schema();
             let default_value = key_type.default_value();
@@ -67,6 +73,7 @@ impl Generator {
                 .key(&key_name)
                 .value(json_to_document(&default_value))
                 .set_schema(Some(schema_map))
+                .description(format!("Benchmark key {} of type {:?}", key_name, key_type))
                 .change_reason("benchmark setup")
                 .send()
                 .await
@@ -87,8 +94,8 @@ impl Generator {
         let mut dimensions = Vec::with_capacity(count);
 
         for i in 0..count {
-            let dim_name = format!("dim_{}", i);
-            let position = i as i32;
+            let dim_name = format!("dim_{}_{}", self.run_id, i);
+            let position = (i + 1) as i32;  // Position 0 is reserved for variantIds
 
             // 50% plain string, 50% enum (10-100 values)
             let is_enum = self.rng.gen_bool(0.5);
@@ -104,6 +111,12 @@ impl Generator {
             let schema_map = json_to_schema_map(&dim_config.schema)?;
 
             // Call SDK to create dimension
+            let type_desc = if dim_config.is_enum {
+                format!("enum({} values)", dim_config.enum_values.as_ref().map(|v| v.len()).unwrap_or(0))
+            } else {
+                "string".to_string()
+            };
+
             self.client
                 .create_dimension()
                 .workspace_id(&self.workspace_id)
@@ -111,16 +124,12 @@ impl Generator {
                 .dimension(&dim_name)
                 .position(position)
                 .set_schema(Some(schema_map))
+                .description(format!("Benchmark dimension {} ({})", dim_name, type_desc))
                 .change_reason("benchmark setup")
                 .send()
                 .await
                 .with_context(|| format!("Failed to create dimension '{}'", dim_name))?;
 
-            let type_desc = if dim_config.is_enum {
-                format!("enum({} values)", dim_config.enum_values.as_ref().map(|v| v.len()).unwrap_or(0))
-            } else {
-                "string".to_string()
-            };
             log::info!("Created dimension {}/{}: {} ({})", i + 1, count, dim_name, type_desc);
 
             dimensions.push(dim_config);
@@ -166,8 +175,9 @@ impl Generator {
 
             // Create ContextPut request
             let context_put = ContextPut::builder()
-                .set_context(Some(context_map))
+                .set_context(Some(context_map.clone()))
                 .set_override(Some(override_map))
+                .description(format!("Benchmark override {} with {} dimensions", i, selected_dims.len()))
                 .change_reason("benchmark setup")
                 .build()
                 .context("Failed to build ContextPut")?;
